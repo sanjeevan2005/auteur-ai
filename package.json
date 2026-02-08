@@ -37,6 +37,7 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@prisma/client": "^5.10.2",
     "@tailwindcss/postcss": "^4",
     "@types/diff": "^7.0.2",
     "@types/fluent-ffmpeg": "^2.1.28",
@@ -45,6 +46,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
+    "prisma": "^5.10.2",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
