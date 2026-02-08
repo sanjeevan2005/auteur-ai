@@ -9,7 +9,10 @@ import type {
     ToolCallResult,
 } from "@/lib/types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+// Use a helper to get the AI client within requests
+function getAI() {
+    return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+}
 
 // ============================================
 // REQUEST/RESPONSE TYPES
@@ -248,7 +251,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Call Gemini with function calling
-        const response = await ai.models.generateContent({
+        const response = await getAI().models.generateContent({
             model: "gemini-3-pro-preview",
             contents: updatedHistory,
             config: {

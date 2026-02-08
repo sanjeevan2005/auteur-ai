@@ -6,7 +6,8 @@ const isPublicRoute = createRouteMatcher([
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/uploadthing(.*)", // UploadThing webhooks/callbacks might need public access
-  "/api/webhooks(.*)"     // General webhooks
+  "/api/webhooks(.*)",    // General webhooks
+  "/api/inngest"          // Inngest background jobs
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

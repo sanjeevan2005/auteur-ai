@@ -377,7 +377,7 @@ export async function POST(req: NextRequest) {
                     for await (const chunk of researchStream) {
                         // Check for thoughts (if model supports it returned in metadata)
                         // Simple text streaming handling
-                        const text = chunk.text();
+                        const text = chunk.text || "";
                         if (text) {
                             researchReport += text;
                             sectionBuffer += text;
@@ -436,7 +436,7 @@ export async function POST(req: NextRequest) {
                         ],
                     });
 
-                    researchReport = fallbackResponse.text() || "";
+                    researchReport = fallbackResponse.text || "";
                 }
 
                 // Phase 3: Structure into Syllabus JSON
@@ -464,7 +464,7 @@ export async function POST(req: NextRequest) {
                     },
                 });
 
-                const structuredText = structureResponse.text() || "";
+                const structuredText = structureResponse.text || "";
                 let aiResponse: AISyllabus;
 
                 try {

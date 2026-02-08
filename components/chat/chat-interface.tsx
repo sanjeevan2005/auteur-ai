@@ -465,7 +465,10 @@ export function ChatInterface() {
                 });
 
                 if (!response.ok) {
-                    throw new Error("Failed to get response");
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(
+                        errorData.error || `Request failed with status ${response.status}`
+                    );
                 }
 
                 const data = await response.json();

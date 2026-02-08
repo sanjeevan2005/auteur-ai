@@ -1815,7 +1815,17 @@ async function handleGenerateAllVideos(
     console.log(`Aspect ratio: ${aspectRatio}`);
 
     // Generate all videos in parallel using Promise.all
-    const videoPromises = projectState.scenes.map(async (scene) => {
+    type VideoGenerationResult = {
+        success: boolean;
+        sceneId: string;
+        sceneIndex: number;
+        description: string;
+        videoUrl?: string;
+        jobId?: string;
+        message?: string;
+    };
+
+    const videoPromises = projectState.scenes.map(async (scene): Promise<VideoGenerationResult> => {
         console.log(
             `Starting video generation for scene ${scene.index + 1}...`
         );
@@ -1895,6 +1905,8 @@ async function handleGenerateAllVideos(
                 sceneId: scene.id,
                 sceneIndex: scene.index,
                 videoUrl: result.videoUrl,
+                jobId: result.jobId,
+                message: result.message,
                 description: scene.description,
             };
         } catch (error) {
@@ -1928,20 +1940,28 @@ async function handleGenerateAllVideos(
     }> = [];
 
     for (const result of results) {
-        if (result.success && result.videoUrl) {
-            generatedVideos.push({
-                sceneId: result.sceneId,
-                sceneIndex: result.sceneIndex,
-                videoUrl: result.videoUrl,
-                description: result.description,
-            });
+        if (result.success) {
+            if (result.videoUrl) {
+                generatedVideos.push({
+                    sceneId: result.sceneId,
+                    sceneIndex: result.sceneIndex,
+                    videoUrl: result.videoUrl,
+                    description: result.description,
+                });
+            }
+            
+            // Handle async response (e.g. Inngest)
+            const isAsync = !result.videoUrl && (result.jobId || result.message?.includes("started"));
+            const videoUrl = result.videoUrl || null;
+            const status = isAsync ? "generating" : (videoUrl ? "ready" : "error");
+
             stateUpdates.push({
                 type: "updateScene",
                 payload: {
                     id: result.sceneId,
                     updates: {
-                        videoUrl: result.videoUrl,
-                        videoStatus: "ready",
+                        videoUrl: videoUrl,
+                        videoStatus: status,
                     },
                 },
             });
