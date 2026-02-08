@@ -1,4 +1,4 @@
-# Neuroflix – AI Video Director & Corporate Learning Platform
+# Auteur AI – AI Video Director & Corporate Learning Platform
 
 > **Built for the Google Gemini Hackathon | January 10, 2026**
 
