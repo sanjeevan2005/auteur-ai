@@ -9,6 +9,7 @@ import { RotateCcw, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/mode-toggle";
+import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 
 export default function Page() {
     const { project, initProject, resetProject, _hasHydrated } = useAppStore();
@@ -74,6 +75,17 @@ export default function Page() {
                         New Project
                     </Button>
                     <ModeToggle />
+                    <SignedOut>
+                        <SignInButton />
+                        <SignUpButton>
+                            <Button size="sm" className="bg-amber-600 hover:bg-amber-700">
+                                Sign Up
+                            </Button>
+                        </SignUpButton>
+                    </SignedOut>
+                    <SignedIn>
+                        <UserButton />
+                    </SignedIn>
                 </div>
             </header>
 

@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import type {
     Syllabus,
     Module,
@@ -114,7 +115,7 @@ function transformLearningObjective(
     return {
         id: aiLO.id || generateId(),
         description: aiLO.description,
-        questions: aiLO.questions.map(transformQuestion),
+        questions: (aiLO.questions || []).map(transformQuestion),
     };
 }
 
@@ -123,7 +124,7 @@ function transformModule(aiModule: AIModule, index: number): Module {
         id: generateId(),
         title: aiModule.title,
         description: aiModule.description,
-        learningObjectives: aiModule.learningObjectives.map(
+        learningObjectives: (aiModule.learningObjectives || []).map(
             transformLearningObjective
         ),
         status: "draft",
@@ -262,15 +263,24 @@ RULES:
 // MAIN STREAMING ENDPOINT
 // ============================================
 
-export async function POST(request: NextRequest) {
-    const body: ProcessSyllabusRequest = await request.json();
+export async function POST(req: NextRequest) {
+    const { userId } = await auth();
+    if (!userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Parse Body inside POST (not concurrently with stream init)
+    let body: ProcessSyllabusRequest;
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
     const { pdfUrls, projectTitle } = body;
 
     if (!pdfUrls || pdfUrls.length === 0) {
-        return new Response(JSON.stringify({ error: "No PDF URLs provided" }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-        });
+        return NextResponse.json({ error: "No PDF URLs provided" }, { status: 400 });
     }
 
     console.log("=== DEEP RESEARCH SYLLABUS PROCESSING ===");
@@ -298,9 +308,9 @@ export async function POST(request: NextRequest) {
                     message: "Fetching uploaded documents from storage...",
                     phase: "fetching",
                 });
-
+                
                 const pdfContents = await Promise.all(
-                    pdfUrls.map(async (url, index) => {
+                    pdfUrls.map(async (url: string, index: number) => {
                         sendEvent(controller, {
                             type: "read",
                             source: `Document ${index + 1}`,
@@ -346,7 +356,7 @@ export async function POST(request: NextRequest) {
                     // Stream the research response
                     const researchStream =
                         await ai.models.generateContentStream({
-                            model: "gemini-3-flash-preview",
+                            model: "gemini-2.0-flash-thinking-exp", // Updated model name for heavy reasoning
                             contents: [
                                 {
                                     parts: [
@@ -356,9 +366,7 @@ export async function POST(request: NextRequest) {
                                 },
                             ],
                             config: {
-                                thinkingConfig: {
-                                    includeThoughts: true,
-                                },
+                                // thinkingConfig: { includeThoughts: true }, // Using thinking model implicitly
                             },
                         });
 
@@ -367,58 +375,26 @@ export async function POST(request: NextRequest) {
                     let sectionBuffer = "";
 
                     for await (const chunk of researchStream) {
-                        // Check for thoughts
-                        if (chunk.candidates?.[0]?.content?.parts) {
-                            for (const part of chunk.candidates[0].content.parts) {
-                                // Handle thought parts
-                                if ("thought" in part && part.thought) {
-                                    thoughtCount++;
-                                    const thoughtText = typeof part.thought === "string"
-                                        ? part.thought
-                                        : "Processing...";
-                                    
-                                    // Detect different thought patterns
-                                    if (thoughtText.toLowerCase().includes("search") || 
-                                        thoughtText.toLowerCase().includes("looking for")) {
-                                        searchQueries++;
-                                        sendEvent(controller, {
-                                            type: "search",
-                                            query: thoughtText.slice(0, 100),
-                                        });
-                                    } else if (thoughtCount <= 15) {
-                                        sendEvent(controller, {
-                                            type: "thought",
-                                            title: `Analysis Step ${thoughtCount}`,
-                                            content: thoughtText.slice(0, 200),
-                                        });
-                                    }
-                                }
-                                // Handle text parts
-                                if ("text" in part && part.text) {
-                                    researchReport += part.text;
-                                    sectionBuffer += part.text;
-
-                                    // Detect section headers in the output
-                                    const sectionMatch = part.text.match(/^## (.+)$/m);
-                                    if (sectionMatch) {
-                                        if (currentSection && sectionBuffer.length > 50) {
-                                            sendEvent(controller, {
-                                                type: "research_output",
-                                                section: currentSection,
-                                                content: sectionBuffer.slice(0, 300) + "...",
-                                            });
-                                        }
-                                        currentSection = sectionMatch[1];
-                                        sectionBuffer = "";
-                                    }
-                                }
-                            }
-                        }
-
-                        // Also check direct text
-                        const text = chunk.text;
-                        if (text && !researchReport.includes(text)) {
+                        // Check for thoughts (if model supports it returned in metadata)
+                        // Simple text streaming handling
+                        const text = chunk.text();
+                        if (text) {
                             researchReport += text;
+                            sectionBuffer += text;
+
+                            // Detect section headers in the output
+                            const sectionMatch = text.match(/^## (.+)$/m);
+                            if (sectionMatch) {
+                                if (currentSection && sectionBuffer.length > 50) {
+                                    sendEvent(controller, {
+                                        type: "research_output",
+                                        section: currentSection,
+                                        content: sectionBuffer.slice(0, 300) + "...",
+                                    });
+                                }
+                                currentSection = sectionMatch[1];
+                                sectionBuffer = "";
+                            }
                         }
                     }
 
@@ -447,8 +423,9 @@ export async function POST(request: NextRequest) {
                         phase: "fallback",
                     });
 
+                    // Fallback to standard model if thinking model fails/times out
                     const fallbackResponse = await ai.models.generateContent({
-                        model: "gemini-3-flash-preview",
+                        model: "gemini-2.0-flash",
                         contents: [
                             {
                                 parts: [
@@ -459,7 +436,7 @@ export async function POST(request: NextRequest) {
                         ],
                     });
 
-                    researchReport = fallbackResponse.text || "";
+                    researchReport = fallbackResponse.text() || "";
                 }
 
                 // Phase 3: Structure into Syllabus JSON
@@ -480,14 +457,14 @@ export async function POST(request: NextRequest) {
                 );
 
                 const structureResponse = await ai.models.generateContent({
-                    model: "gemini-3-flash-preview",
+                    model: "gemini-2.0-flash",
                     contents: [{ parts: [{ text: structuringPrompt }] }],
                     config: {
                         responseMimeType: "application/json",
                     },
                 });
 
-                const structuredText = structureResponse.text || "";
+                const structuredText = structureResponse.text() || "";
                 let aiResponse: AISyllabus;
 
                 try {

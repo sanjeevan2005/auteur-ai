@@ -10,6 +10,8 @@ import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
 
+import { auth } from "@clerk/nextjs/server";
+
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const utapi = new UTApi();
 
@@ -153,6 +155,11 @@ SCENE TYPE: ${
 
 export async function POST(request: NextRequest) {
     try {
+        const { userId } = await auth();
+        if (!userId) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const body: GenerateVideoRequest = await request.json();
         const {
             sceneId,
