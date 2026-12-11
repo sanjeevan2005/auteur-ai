@@ -4,7 +4,7 @@
 
 We live in a world where entertainment gets attention and expertise gets ignored—because subject matter experts can't create content at the quality level needed to keep an audience's attention.
 
-**That's why we built Neuroflix.** You bring the expertise. AI handles everything else—scripting, visuals, voiceovers, editing. Everything.
+**That's why we built Auteur AI.** You bring the expertise. AI handles everything else—scripting, visuals, voiceovers, editing. Everything.
 
 Today we started building what we believe to be **the world's first agentic video production company**—AI agents for each aspect of the production process: a Director, a Script Writer, a Set Designer, and more.
 
@@ -385,8 +385,8 @@ A complete agentic AI workflow from documents to syllabi to training videos.
 
 ```bash
 # Clone and install
-git clone https://github.com/antoinekllee/neuroflix-gemini-hack.git
-cd neuroflix
+git clone https://github.com/sanjeevan2005/auteur-ai.git
+cd auteur-ai
 npm install
 
 # Run development server
@@ -409,5 +409,5 @@ For commercial licensing options, please contact [antoine@neuroflix.sg](mailto:a
 ---
 
 <p align="center">
-  <b>Neuroflix</b> – Where AI Directs Your Vision
+  <b>Auteur AI</b> – Where AI Directs Your Vision
 </p>
